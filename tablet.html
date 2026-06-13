@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>선생님 호출 - 태블릿</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+    background: #f0f4f8;
+    min-height: 100vh;
+    padding: 24px 16px;
+  }
+  .header {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+  .header h1 {
+    font-size: 28px;
+    font-weight: 700;
+    color: #1a237e;
+    margin-bottom: 6px;
+  }
+  .header p {
+    font-size: 15px;
+    color: #666;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+    max-width: 500px;
+    margin: 0 auto;
+  }
+  .teacher-btn {
+    background: white;
+    border: none;
+    border-radius: 16px;
+    padding: 22px 12px;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    transition: transform 0.15s, box-shadow 0.15s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .teacher-btn:active {
+    transform: scale(0.96);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+  }
+  .avatar {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: 700;
+    color: white;
+  }
+  .teacher-btn .name {
+    font-size: 17px;
+    font-weight: 600;
+    color: #1a1a2e;
+  }
+  .teacher-btn .subject {
+    font-size: 13px;
+    color: #888;
+  }
+  .overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  .overlay.show { display: flex; }
+  .confirm-box {
+    background: white;
+    border-radius: 20px;
+    padding: 32px 28px;
+    text-align: center;
+    max-width: 320px;
+    width: 90%;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+  }
+  .confirm-box .icon {
+    font-size: 48px;
+    margin-bottom: 12px;
+  }
+  .confirm-box h2 {
+    font-size: 22px;
+    font-weight: 700;
+    color: #1a237e;
+    margin-bottom: 8px;
+  }
+  .confirm-box p {
+    font-size: 15px;
+    color: #555;
+    margin-bottom: 24px;
+    line-height: 1.5;
+  }
+  .btn-row {
+    display: flex;
+    gap: 10px;
+  }
+  .btn-cancel {
+    flex: 1;
+    padding: 14px;
+    border: 2px solid #ddd;
+    border-radius: 12px;
+    background: white;
+    font-size: 16px;
+    font-weight: 600;
+    color: #666;
+    cursor: pointer;
+  }
+  .btn-confirm {
+    flex: 2;
+    padding: 14px;
+    border: none;
+    border-radius: 12px;
+    background: #1a237e;
+    font-size: 16px;
+    font-weight: 700;
+    color: white;
+    cursor: pointer;
+  }
+  .btn-confirm:active { opacity: 0.85; }
+  .success-msg {
+    display: none;
+    position: fixed;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1b5e20;
+    color: white;
+    padding: 14px 28px;
+    border-radius: 40px;
+    font-size: 15px;
+    font-weight: 600;
+    z-index: 200;
+    white-space: nowrap;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+  }
+  .success-msg.show { display: block; }
+
+  /* Firebase 설정 패널 */
+  .config-btn {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    background: #e8eaf6;
+    border: none;
+    border-radius: 10px;
+    padding: 8px 14px;
+    font-size: 13px;
+    color: #3949ab;
+    font-weight: 600;
+    cursor: pointer;
+    z-index: 50;
+  }
+  .config-panel {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 300;
+    align-items: center;
+    justify-content: center;
+  }
+  .config-panel.show { display: flex; }
+  .config-box {
+    background: white;
+    border-radius: 16px;
+    padding: 28px;
+    width: 90%;
+    max-width: 400px;
+  }
+  .config-box h3 {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 16px;
+    color: #1a237e;
+  }
+  .config-box input {
+    width: 100%;
+    border: 1.5px solid #ddd;
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 14px;
+    margin-bottom: 10px;
+    font-family: monospace;
+  }
+  .config-box input:focus { outline: none; border-color: #3949ab; }
+  .btn-save-config {
+    width: 100%;
+    padding: 13px;
+    background: #1a237e;
+    color: white;
+    border: none;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-top: 4px;
+  }
+  .config-note {
+    font-size: 12px;
+    color: #888;
+    margin-top: 10px;
+    line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+
+<button class="config-btn" onclick="document.getElementById('configPanel').classList.add('show')">⚙️ Firebase 설정</button>
+
+<div class="header">
+  <h1>📣 선생님 호출</h1>
+  <p>찾으시는 선생님을 눌러주세요</p>
+</div>
+
+<div class="grid" id="teacherGrid"></div>
+
+<!-- 확인 팝업 -->
+<div class="overlay" id="overlay">
+  <div class="confirm-box">
+    <div class="icon">👨‍🏫</div>
+    <h2 id="confirmName"></h2>
+    <p id="confirmText"></p>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeOverlay()">취소</button>
+      <button class="btn-confirm" onclick="sendCall()">호출하기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 성공 메시지 -->
+<div class="success-msg" id="successMsg"></div>
+
+<!-- Firebase 설정 패널 -->
+<div class="config-panel" id="configPanel">
+  <div class="config-box">
+    <h3>🔥 Firebase 설정</h3>
+    <input type="text" id="cfgApiKey" placeholder="apiKey" />
+    <input type="text" id="cfgProjectId" placeholder="projectId" />
+    <input type="text" id="cfgDbUrl" placeholder="databaseURL (https://xxx.firebaseio.com)" />
+    <button class="btn-save-config" onclick="saveConfig()">저장 후 새로고침</button>
+    <p class="config-note">
+      Firebase 콘솔 → 프로젝트 설정 → 앱 등록에서 확인하세요.<br>
+      Realtime Database를 활성화하고 규칙을 read/write: true로 설정해주세요.
+    </p>
+    <button style="margin-top:12px; width:100%; padding:10px; border:1.5px solid #ddd; border-radius:10px; background:white; font-size:14px; color:#888; cursor:pointer;" onclick="document.getElementById('configPanel').classList.remove('show')">닫기</button>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+  import { getDatabase, ref, push, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
+
+  // ─── 선생님 목록 (여기서 수정하세요) ───────────────────────
+  const teachers = [
+    { name: '이이준', subject: '학년부장 · 체육', color: '#b71c1c' },
+    { name: '지상욱', subject: '1반 · 국어',   color: '#1565c0' },
+    { name: '정은희', subject: '2반 · 윤리',   color: '#6a1b9a' },
+    { name: '박수연', subject: '3반 · 생명과학', color: '#2e7d32' },
+    { name: '윤성재', subject: '4반 · 영어',   color: '#e65100' },
+    { name: '정윤진', subject: '5반 · 화학',   color: '#00838f' },
+    { name: '김지혜', subject: '6반 · 수학',   color: '#c62828' },
+    { name: '정수경', subject: '7반 · 지리',   color: '#4527a0' },
+    { name: '김현일', subject: '8반 · 영어',   color: '#1565c0' },
+    { name: '박미',   subject: '9반 · 수학',   color: '#558b2f' },
+    { name: '박상임', subject: '10반 · 일반사회', color: '#6d4c41' },
+    { name: '정다현', subject: '11반 · 국어',  color: '#ad1457' },
+    { name: '양인실', subject: '12반 · 미술',  color: '#00695c' },
+  ];
+  // ──────────────────────────────────────────────────────────
+
+  let db = null;
+  let selectedTeacher = null;
+
+  const FIREBASE_CONFIG = {
+    apiKey: 'AIzaSyBq-mAPFBMcmzaF23VzdroUsCkREXIaTMY',
+    authDomain: 'school-call-final.firebaseapp.com',
+    projectId: 'school-call-final',
+    databaseURL: 'https://school-call-final-default-rtdb.firebaseio.com',
+  };
+
+  function initFirebase() {
+    try {
+      const app = initializeApp(FIREBASE_CONFIG);
+      db = getDatabase(app);
+    } catch (e) {
+      console.error('Firebase 초기화 실패:', e);
+    }
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    renderTeachers();
+    initFirebase();
+  });
+
+  function renderTeachers() {
+    const grid = document.getElementById('teacherGrid');
+    grid.innerHTML = teachers.map((t, i) => `
+      <button class="teacher-btn" onclick="selectTeacher(${i})">
+        <div class="avatar" style="background:${t.color}">${t.name[0]}</div>
+        <span class="name">${t.name} 선생님</span>
+        <span class="subject">${t.subject}</span>
+      </button>
+    `).join('');
+  }
+
+  window.selectTeacher = function(idx) {
+    selectedTeacher = teachers[idx];
+    document.getElementById('confirmName').textContent = `${selectedTeacher.name} 선생님`;
+    document.getElementById('confirmText').textContent = `${selectedTeacher.subject} 담당 ${selectedTeacher.name} 선생님을\n교무실 밖에서 찾고 있습니다.`;
+    document.getElementById('overlay').classList.add('show');
+  };
+
+  window.closeOverlay = function() {
+    document.getElementById('overlay').classList.remove('show');
+    selectedTeacher = null;
+  };
+
+  window.sendCall = async function() {
+    if (!selectedTeacher) return;
+    document.getElementById('overlay').classList.remove('show');
+
+    if (!db) {
+      alert('Firebase가 설정되지 않았습니다.\n⚙️ Firebase 설정 버튼을 눌러 설정해주세요.');
+      return;
+    }
+
+    try {
+      const callsRef = ref(db, 'calls');
+      await push(callsRef, {
+        name: selectedTeacher.name,
+        subject: selectedTeacher.subject,
+        color: selectedTeacher.color,
+        timestamp: serverTimestamp(),
+      });
+      showSuccess(`${selectedTeacher.name} 선생님을 호출했습니다!`);
+    } catch (e) {
+      alert('호출 전송 실패: ' + e.message);
+    }
+    selectedTeacher = null;
+  };
+
+  function showSuccess(msg) {
+    const el = document.getElementById('successMsg');
+    el.textContent = '✅ ' + msg;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 3000);
+  }
+</script>
+</body>
+</html>

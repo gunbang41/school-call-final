@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>교무실 알림 - TV 화면</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+    background: #0d1b3e;
+    color: white;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* 상단 헤더 */
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 40px;
+    background: rgba(255,255,255,0.05);
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+  }
+  .top-bar .school-name {
+    font-size: 22px;
+    font-weight: 700;
+    color: #90caf9;
+  }
+  .top-bar .clock {
+    font-size: 28px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: white;
+  }
+  .status-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: #4caf50;
+    display: inline-block;
+    margin-right: 8px;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+  .status-text { font-size: 14px; color: #81c784; }
+
+  /* 메인 영역 */
+  .main {
+    flex: 1;
+    display: flex;
+    gap: 0;
+  }
+
+  /* 알림 영역 (왼쪽) */
+  .alert-area {
+    flex: 1.4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px;
+  }
+  .idle-state {
+    text-align: center;
+    opacity: 0.35;
+  }
+  .idle-state .icon { font-size: 80px; margin-bottom: 16px; }
+  .idle-state p { font-size: 22px; color: #90caf9; }
+
+  .alert-card {
+    display: none;
+    background: white;
+    border-radius: 24px;
+    padding: 48px 52px;
+    text-align: center;
+    width: 100%;
+    max-width: 560px;
+    animation: alertIn 0.5s cubic-bezier(0.175,0.885,0.32,1.275);
+    box-shadow: 0 0 60px rgba(255,255,255,0.15);
+  }
+  .alert-card.show { display: block; }
+  @keyframes alertIn {
+    from { transform: scale(0.7); opacity: 0; }
+    to   { transform: scale(1); opacity: 1; }
+  }
+  .alert-card .big-avatar {
+    width: 110px; height: 110px;
+    border-radius: 50%;
+    margin: 0 auto 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 48px;
+    font-weight: 900;
+    color: white;
+  }
+  .alert-card .calling-label {
+    font-size: 20px;
+    font-weight: 600;
+    color: #888;
+    margin-bottom: 8px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+  .alert-card .teacher-name {
+    font-size: 52px;
+    font-weight: 900;
+    color: #1a237e;
+    line-height: 1.1;
+    margin-bottom: 6px;
+  }
+  .alert-card .subject-tag {
+    display: inline-block;
+    padding: 6px 20px;
+    border-radius: 20px;
+    font-size: 18px;
+    font-weight: 600;
+    color: white;
+    margin-bottom: 24px;
+  }
+  .alert-card .message {
+    font-size: 22px;
+    color: #444;
+    line-height: 1.5;
+    border-top: 2px solid #f0f0f0;
+    padding-top: 20px;
+  }
+  .alert-card .call-time {
+    font-size: 14px;
+    color: #bbb;
+    margin-top: 12px;
+  }
+
+  /* 기록 영역 (오른쪽) */
+  .history-area {
+    width: 340px;
+    background: rgba(255,255,255,0.04);
+    border-left: 1px solid rgba(255,255,255,0.08);
+    display: flex;
+    flex-direction: column;
+    padding: 28px 24px;
+    overflow: hidden;
+  }
+  .history-area h2 {
+    font-size: 16px;
+    font-weight: 600;
+    color: #90caf9;
+    letter-spacing: 1px;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .history-list {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .history-list::-webkit-scrollbar { width: 4px; }
+  .history-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 2px; }
+  .history-item {
+    background: rgba(255,255,255,0.07);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    animation: slideIn 0.3s ease;
+  }
+  .history-item.latest {
+    background: rgba(255,255,255,0.14);
+    border: 1px solid rgba(255,255,255,0.2);
+  }
+  @keyframes slideIn {
+    from { transform: translateX(20px); opacity: 0; }
+    to   { transform: translateX(0); opacity: 1; }
+  }
+  .hist-avatar {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: 700;
+    color: white;
+    flex-shrink: 0;
+  }
+  .hist-info { flex: 1; min-width: 0; }
+  .hist-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: white;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hist-subject { font-size: 12px; color: #90caf9; }
+  .hist-time { font-size: 11px; color: rgba(255,255,255,0.4); text-align: right; }
+
+  /* 하단 안내 */
+  .bottom-bar {
+    padding: 14px 40px;
+    background: rgba(0,0,0,0.3);
+    text-align: center;
+    font-size: 14px;
+    color: rgba(255,255,255,0.3);
+  }
+
+  /* Firebase 설정 */
+  .config-btn {
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 8px;
+    padding: 6px 14px;
+    font-size: 13px;
+    color: rgba(255,255,255,0.6);
+    cursor: pointer;
+  }
+  .config-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.8);
+    z-index: 500;
+    align-items: center;
+    justify-content: center;
+  }
+  .config-overlay.show { display: flex; }
+  .config-box {
+    background: #1e2a4a;
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 16px;
+    padding: 32px;
+    width: 90%;
+    max-width: 420px;
+  }
+  .config-box h3 { font-size: 18px; font-weight: 700; margin-bottom: 16px; color: #90caf9; }
+  .config-box input {
+    width: 100%;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 14px;
+    color: white;
+    margin-bottom: 10px;
+    font-family: monospace;
+  }
+  .config-box input::placeholder { color: rgba(255,255,255,0.35); }
+  .config-box input:focus { outline: none; border-color: #90caf9; }
+  .btn-save {
+    width: 100%;
+    padding: 13px;
+    background: #1565c0;
+    color: white;
+    border: none;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-top: 4px;
+  }
+  .config-note { font-size: 12px; color: rgba(255,255,255,0.4); margin-top: 10px; line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div>
+    <span class="school-name">📣 교무실 호출 시스템</span>
+  </div>
+  <div style="text-align:center">
+    <div class="clock" id="clock">00:00:00</div>
+  </div>
+  <div style="display:flex; align-items:center; gap:12px;">
+    <span class="status-dot"></span>
+    <span class="status-text" id="statusText">연결 대기 중...</span>
+    <button class="config-btn" onclick="document.getElementById('configOverlay').classList.add('show')">⚙️ 설정</button>
+  </div>
+</div>
+
+<div class="main">
+  <!-- 알림 영역 -->
+  <div class="alert-area">
+    <div class="idle-state" id="idleState">
+      <div class="icon">🔔</div>
+      <p>호출을 기다리는 중입니다...</p>
+    </div>
+    <div class="alert-card" id="alertCard">
+      <div class="big-avatar" id="alertAvatar"></div>
+      <div class="calling-label">호출 중</div>
+      <div class="teacher-name" id="alertName"></div>
+      <div class="subject-tag" id="alertSubject"></div>
+      <div class="message">선생님, 교무실 문 앞에<br>학생이 기다리고 있습니다.</div>
+      <div class="call-time" id="alertTime"></div>
+    </div>
+  </div>
+
+  <!-- 기록 영역 -->
+  <div class="history-area">
+    <h2>📋 호출 기록</h2>
+    <div class="history-list" id="historyList">
+      <div style="text-align:center; color:rgba(255,255,255,0.3); font-size:13px; padding-top:20px;">
+        아직 호출 기록이 없습니다
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="bottom-bar">
+  교무실 출입은 시험 기간 중 제한됩니다 — 태블릿으로 선생님을 호출해주세요
+</div>
+
+<!-- Firebase 설정 -->
+<div class="config-overlay" id="configOverlay">
+  <div class="config-box">
+    <h3>🔥 Firebase 설정</h3>
+    <input type="text" id="cfgApiKey" placeholder="apiKey" />
+    <input type="text" id="cfgProjectId" placeholder="projectId" />
+    <input type="text" id="cfgDbUrl" placeholder="databaseURL (https://xxx.firebaseio.com)" />
+    <button class="btn-save" onclick="saveConfig()">저장 후 새로고침</button>
+    <p class="config-note">
+      태블릿과 동일한 Firebase 설정을 입력해주세요.<br>
+      Realtime Database 규칙: read/write: true
+    </p>
+    <button style="margin-top:12px; width:100%; padding:10px; background:transparent; border:1px solid rgba(255,255,255,0.2); border-radius:10px; font-size:14px; color:rgba(255,255,255,0.5); cursor:pointer;" onclick="document.getElementById('configOverlay').classList.remove('show')">닫기</button>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+  import { getDatabase, ref, onChildAdded, query, orderByChild, limitToLast } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
+
+  // 시계
+  function updateClock() {
+    const now = new Date();
+    document.getElementById('clock').textContent =
+      now.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // 설정 로드
+  const FIREBASE_CONFIG = {
+    apiKey: 'AIzaSyBq-mAPFBMcmzaF23VzdroUsCkREXIaTMY',
+    authDomain: 'school-call-final.firebaseapp.com',
+    projectId: 'school-call-final',
+    databaseURL: 'https://school-call-final-default-rtdb.firebaseio.com',
+  };
+
+  window.addEventListener('DOMContentLoaded', () => {
+    initFirebase();
+  });
+
+  window.saveConfig = function() {
+    location.reload();
+  };
+
+  let alertTimeout = null;
+  const history = [];
+
+  function initFirebase() {
+    const cfg = FIREBASE_CONFIG;
+    try {
+      const app = initializeApp({
+        apiKey: cfg.apiKey,
+        authDomain: `${cfg.projectId}.firebaseapp.com`,
+        projectId: cfg.projectId,
+        databaseURL: cfg.databaseURL,
+      });
+      const db = getDatabase(app);
+      const callsRef = query(ref(db, 'calls'), orderByChild('timestamp'), limitToLast(20));
+
+      let firstLoad = true;
+      let loadCount = 0;
+
+      // 기존 기록 가져오기
+      onChildAdded(callsRef, (snapshot) => {
+        const data = snapshot.val();
+        if (!data) return;
+
+        if (firstLoad) {
+          loadCount++;
+          setTimeout(() => {
+            if (loadCount > 0) firstLoad = false;
+          }, 2000);
+          history.unshift(data);
+          renderHistory();
+        } else {
+          // 새 호출
+          firstLoad = false;
+          history.unshift(data);
+          if (history.length > 20) history.pop();
+          renderHistory();
+          showAlert(data);
+          speakAlert(data);
+        }
+      });
+
+      document.getElementById('statusText').textContent = '연결됨 · 대기 중';
+    } catch (e) {
+      document.getElementById('statusText').textContent = '연결 오류: ' + e.message;
+    }
+  }
+
+  function showAlert(data) {
+    const card = document.getElementById('alertCard');
+    const idle = document.getElementById('idleState');
+
+    document.getElementById('alertAvatar').textContent = data.name[0];
+    document.getElementById('alertAvatar').style.background = data.color || '#1a237e';
+    document.getElementById('alertName').textContent = data.name + ' 선생님';
+    const subTag = document.getElementById('alertSubject');
+    subTag.textContent = data.subject;
+    subTag.style.background = data.color || '#1a237e';
+    document.getElementById('alertTime').textContent =
+      '호출 시각: ' + new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+
+    idle.style.display = 'none';
+    card.classList.add('show');
+
+    if (alertTimeout) clearTimeout(alertTimeout);
+    alertTimeout = setTimeout(() => {
+      card.classList.remove('show');
+      idle.style.display = 'block';
+    }, 15000);
+  }
+
+  function speakAlert(data) {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const msg = new SpeechSynthesisUtterance(
+      `${data.subject} 담당 ${data.name} 선생님, 교무실 문 앞에 학생이 기다리고 있습니다. ${data.name} 선생님, 교무실 문 앞으로 나와주세요.`
+    );
+    msg.lang = 'ko-KR';
+    msg.rate = 0.9;
+    msg.pitch = 1;
+    window.speechSynthesis.speak(msg);
+  }
+
+  function renderHistory() {
+    const list = document.getElementById('historyList');
+    if (history.length === 0) {
+      list.innerHTML = '<div style="text-align:center; color:rgba(255,255,255,0.3); font-size:13px; padding-top:20px;">아직 호출 기록이 없습니다</div>';
+      return;
+    }
+    list.innerHTML = history.map((item, i) => {
+      const t = item.timestamp ? new Date(item.timestamp).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : '방금';
+      return `
+        <div class="history-item ${i === 0 ? 'latest' : ''}">
+          <div class="hist-avatar" style="background:${item.color || '#1a237e'}">${item.name[0]}</div>
+          <div class="hist-info">
+            <div class="hist-name">${item.name} 선생님</div>
+            <div class="hist-subject">${item.subject}</div>
+          </div>
+          <div class="hist-time">${t}</div>
+        </div>
+      `;
+    }).join('');
+  }
+</script>
+</body>
+</html>
